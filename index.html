@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>الحافظة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--ink:#15213A;--bg:#F6F3EC;--card:#FBF9F4;--text:#15213A;--brass:#A8844A;--muted:#6B7285;--line:#DDD6C6;--err:#A23B3B}
+html.dark{--bg:#0E1523;--card:#152036;--text:#ECE7DA;--ink:#ECE7DA;--brass:#C9A46A;--muted:#98A1B5;--line:#2B3852;--err:#E07A7A}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:400 15px/1.7 'IBM Plex Sans Arabic',system-ui,sans-serif}
+h1,h2,h3{margin:0 0 8px;font-weight:700;line-height:1.3}
+h1{font-size:28px}h2{font-size:17px}h3{font-size:18px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:1px solid var(--line);border-radius:6px;padding:7px 12px;transition:background .15s}
+button:hover{background:var(--card)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.btn-primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.btn-primary:hover{background:var(--ink);opacity:.92}
+.wide{width:100%;margin-top:8px;padding:10px}
+.ib{border:none;padding:2px 6px;font-size:14px}
+input,select{width:100%;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px 11px}
+label{display:block;margin:10px 0;font-size:14px;color:var(--muted)}
+.inp{display:flex;gap:6px;align-items:center}
+.inp input{flex:1}
+.muted{color:var(--muted);font-size:14px}
+.hint{font-size:13px;color:var(--muted);margin:4px 0}
+.err{color:var(--err);min-height:1.4em;font-size:14px;margin:6px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.row.end{justify-content:flex-end}
+.seal{display:inline-grid;place-items:center;width:34px;height:34px;background:var(--brass);color:#fff;border-radius:6px;font-weight:700;font-size:18px}
+.seal.big{width:56px;height:56px;font-size:28px;margin:0 auto 12px}
+header.top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.brand{display:flex;gap:10px;align-items:center}
+.brand b{font-size:17px}
+.brand small{display:block;color:var(--muted);font-size:12px;line-height:1.2}
+.acts{display:flex;gap:6px}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding:0 16px;border-bottom:1px solid var(--line)}
+.tabs button{border:none;border-radius:0;border-bottom:2px solid transparent;white-space:nowrap;padding:12px 10px;color:var(--muted)}
+.tabs button.on{color:var(--text);border-bottom-color:var(--brass);font-weight:600}
+.bar{display:flex;gap:10px;padding:16px 20px}
+.bar input{flex:1}
+#content{padding:4px 20px 40px}
+.tw{overflow-x:auto;border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;min-width:560px}
+th{text-align:right;font-size:13px;color:var(--muted);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.acts{white-space:nowrap;width:1%}
+.empty{padding:60px 0;text-align:center;color:var(--muted)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin:16px 0}
+.auth{max-width:380px;margin:9vh auto;padding:0 18px;text-align:center}
+.auth form{text-align:right;margin-top:18px}
+.modal{position:fixed;inset:0;background:rgba(10,16,28,.55);display:grid;place-items:center;padding:16px;z-index:20}
+.modal form{width:min(440px,100%);background:var(--bg);padding:22px;border-radius:10px;max-height:90vh;overflow:auto}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;font-size:14px;z-index:30}
+@media(max-width:520px){.bar{flex-direction:column}header.top{padding:12px 14px}#content{padding:4px 14px 40px}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const enc=new TextEncoder(),dec=new TextDecoder();
+const rand=n=>crypto.getRandomValues(new Uint8Array(n));
+const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
+const b64=buf=>{let s='';for(const x of new Uint8Array(buf))s+=String.fromCharCode(x);return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const FILE='hafiza-backup.json';
+const GAP={daily:864e5,weekly:6048e5,monthly:2592e6};
+
+const TABS={
+ emails:{n:'الإيميلات',c:[['email','الإيميل','copy'],['password','كلمة السر','pw'],['phone','رقم الهاتف','copy'],['recovery','إيميل الاسترداد','copy']]},
+ banks:{n:'الحسابات البنكية',c:[['app','التطبيق'],['account','رقم الحساب','copy'],['password','كلمة السر','pw'],['phone','رقم الهاتف','copy'],['email','الإيميل','copy']]},
+ apps:{n:'التطبيقات',c:[['name','اسم التطبيق'],['email','الإيميل','copy'],['password','كلمة السر','pw']]},
+ platforms:{n:'المنصات',c:[['name','اسم المنصة/الموقع'],['email','الإيميل','copy'],['password','كلمة السر','pw'],['url','الرابط'],['other','مسجل بحساب آخر',['لا','نعم']]]},
+ social:{n:'وسائل التواصل',c:[['app','التطبيق'],['phone','رقم الهاتف','copy'],['email','الإيميل','copy'],['password','كلمة السر','pw'],['recovery','إيميل الاسترداد','copy']]}
+};
+const EMPTY={emails:[],banks:[],apps:[],platforms:[],social:[]};
+const S={key:null,raw:null,vault:null,tab:'emails',q:'',view:'vault',editing:null,shown:new Set(),autoOk:false};
+
+// ---------- Crypto ----------
+async function derive(pw,salt){
+  const base=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},base,256));
+}
+const aesKey=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+async function encrypt(key,obj){
+  const iv=rand(12);
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(obj)));
+  return b64(iv)+'.'+b64(ct);
+}
+async function decrypt(key,str){
+  const [iv,ct]=str.split('.');
+  return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv)},key,unb64(ct))));
+}
+
+// ---------- Storage ----------
+const getAcc=()=>JSON.parse(localStorage.getItem('hafiza_account')||'null');
+async function persist(){
+  const acc=getAcc();
+  acc.d=await encrypt(S.key,S.vault);
+  localStorage.setItem('hafiza_account',JSON.stringify(acc));
+}
+const backupObj=()=>({v:1,at:new Date().toISOString(),account:getAcc()});
+
+// ---------- Auth ----------
+function authHTML(){
+  const has=!!getAcc();
+  return `<main class="auth"><div class="seal big">ح</div><h1>الحافظة</h1>
+  <p class="muted">${has?'أدخل كلمة المرور للوصول إلى خزنتك':'أنشئ خزنتك الشخصية. كل البيانات تُشفّر بكلمة مرورك قبل حفظها.'}</p>
+  <form id="auth" class="panel">
+    <label>اسم المستخدم<input id="u" required autocomplete="username"></label>
+    <label>كلمة المرور<span class="inp"><input id="p" type="password" required autocomplete="${has?'current-password':'new-password'}"><button type="button" class="ib" data-act="mshow">👁️</button></span></label>
+    ${has?'':`<label>تأكيد كلمة المرور<input id="p2" type="password" required autocomplete="new-password"></label>
+    <p class="hint">10 أحرف على الأقل، وتحوي حروفاً وأرقاماً. لا يمكن استرجاع كلمة المرور إذا نُسيت.</p>`}
+    <p id="amsg" class="err"></p>
+    <button class="btn-primary wide">${has?'دخول':'إنشاء الحساب'}</button>
+  </form></main>`;
+}
+async function submitAuth(){
+  const u=$('#u').value.trim(), p=$('#p').value, msg=$('#amsg'), rec=getAcc();
+  msg.textContent='';
+  try{
+    if(!rec){
+      if(!u) throw 'أدخل اسم المستخدم';
+      if(p!==$('#p2').value) throw 'كلمتا المرور غير متطابقتين';
+      if(!/^(?=.*[A-Za-z])(?=.*\d).{10,}$/.test(p)) throw 'كلمة المرور ضعيفة: 10 أحرف على الأقل وتحوي حروفاً وأرقاماً';
+      const salt=rand(16), raw=await derive(p,salt), key=await aesKey(raw);
+      S.vault=structuredClone(EMPTY); S.key=key; S.raw=raw;
+      localStorage.setItem('hafiza_account',JSON.stringify({u,s:b64(salt),d:await encrypt(key,S.vault)}));
+    }else{
+      if(u!==rec.u) throw 'اسم المستخدم غير صحيح';
+      const raw=await derive(p,unb64(rec.s)), key=await aesKey(raw);
+      try{ S.vault=await decrypt(key,rec.d); }catch{ throw 'كلمة المرور غير صحيحة'; }
+      S.key=key; S.raw=raw;
+    }
+    localStorage.setItem('hafiza_session',JSON.stringify({k:b64(S.raw)}));
+    S.view='vault'; S.tab='emails'; render();
+  }catch(err){ msg.textContent=typeof err==='string'?err:'حدث خطأ: '+err.message; }
+}
+function logoutLocal(){
+  localStorage.removeItem('hafiza_session');
+  S.key=null; S.raw=null; S.vault=null; S.view='vault';
+  render();
+}
+
+// ---------- Rendering ----------
+function render(){
+  const root=$('#root');
+  if(!S.key){ root.innerHTML=authHTML(); return; }
+  root.innerHTML=`<header class="top">
+    <div class="brand"><span class="seal">ح</span><div><b>الحافظة</b><small>${esc(getAcc()?.u)}</small></div></div>
+    <div class="acts">
+      <button data-act="theme" title="الوضع الليلي">🌓</button>
+      <button data-act="${S.view==='vault'?'settings':'vault'}">${S.view==='vault'?'⚙️ الإعدادات':'🗂️ الخزنة'}</button>
+    </div></header>
+    ${S.view==='vault'?`<nav class="tabs">${Object.entries(TABS).map(([k,t])=>`<button data-act="tab" data-v="${k}" class="${S.tab===k?'on':''}">${t.n}</button>`).join('')}</nav>
+    <div class="bar"><input id="q" type="search" placeholder="🔎 ابحث داخل ${TABS[S.tab].n}..." value="${esc(S.q)}"><button class="btn-primary" data-act="add">➕ إضافة</button></div>`:''}
+    <main id="content"></main>`;
+  renderContent();
+}
+const cp=v=>`<button class="ib" data-act="copy" data-v="${esc(v)}" title="نسخ">📋</button>`;
+function cell(r,[k,,f]){
+  const v=r[k]||'', id=r.id;
+  if(f==='pw'){
+    const shown=S.shown.has(id+k);
+    return `<td><span dir="ltr">${shown?esc(v):'••••••••'}</span> <button class="ib" data-act="show" data-id="${id}" data-k="${k}" title="إظهار/إخفاء">👁️</button>${v?cp(v):''}</td>`;
+  }
+  return `<td><span dir="auto">${esc(v)||'<span class="muted">—</span>'}</span>${f==='copy'&&v?' '+cp(v):''}</td>`;
+}
+function renderContent(){
+  const c=$('#content'); if(!c) return;
+  if(S.view==='settings') return c.innerHTML=settingsHTML();
+  const t=TABS[S.tab], all=S.vault[S.tab], q=S.q.trim().toLowerCase();
+  const rows=all.filter(r=>!q||t.c.filter(x=>x[2]!=='pw').map(x=>r[x[0]]||'').join(' ').toLowerCase().includes(q));
+  if(!rows.length) return c.innerHTML=`<div class="empty">${all.length?'لا توجد نتائج مطابقة.':'لا توجد بيانات بعد. اضغط ➕ إضافة لإضافة أول صف.'}</div>`;
+  c.innerHTML=`<div class="tw"><table><thead><tr>${t.c.map(x=>`<th>${x[1]}</th>`).join('')}<th></th></tr></thead><tbody>
+    ${rows.map(r=>`<tr>${t.c.map(x=>cell(r,x)).join('')}<td class="acts">
+      <button class="ib" data-act="edit" data-id="${r.id}" title="تعديل">✏️</button>
+      <button class="ib" data-act="del" data-id="${r.id}" title="حذف">🗑️</button></td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+function settingsHTML(){
+  const last=localStorage.getItem('hafiza_last'), sch=localStorage.getItem('hafiza_sched')||'off';
+  return `<section class="panel">
+    <h2>النسخ الاحتياطي على Google Drive</h2>
+    <label>Google Client ID<input id="gid" dir="ltr" value="${esc(localStorage.getItem('hafiza_gid')||'')}" placeholder="xxxx.apps.googleusercontent.com"></label>
+    <p class="muted">آخر نسخة: ${last?new Date(last).toLocaleString('ar'):'لم تُنشأ بعد'}</p>
+    <div class="row"><button class="btn-primary" data-act="backup">☁️ نسخ احتياطي الآن</button><button data-act="restore">⬇️ استعادة من Drive</button></div>
+    <label>الجدولة التلقائية<select id="sch">${[['off','معطّلة'],['daily','يومي'],['weekly','أسبوعي'],['monthly','شهري']].map(([v,l])=>`<option value="${v}" ${v===sch?'selected':''}>${l}</option>`).join('')}</select></label>
+    <p class="hint">النسخة التلقائية تعمل ما دام التطبيق مفتوحاً وتعتمد على إذن Google الممنوح في هذه الجلسة.</p>
+  </section>
+  <section class="panel"><h2>نسخة محلية</h2>
+    <p class="muted">بديل عند تعذر Google Drive. الملف مشفّر ولا يُفتح إلا بكلمة مرورك.</p>
+    <div class="row"><button data-act="export">⬇️ تصدير JSON</button><button data-act="importBtn">⬆️ استيراد JSON</button><input type="file" id="imp" accept="application/json" hidden></div>
+  </section>
+  <section class="panel"><h2>الحساب</h2>
+    <p class="muted">احتفظ بنسخة احتياطية قبل تغيير الجهاز أو مسح المتصفح.</p>
+    <button data-act="logout">🚪 تسجيل الخروج</button>
+  </section>`;
+}
+function fld([k,l,f],val){
+  if(Array.isArray(f)) return `<label>${l}<select name="${k}">${f.map(o=>`<option ${o===val?'selected':''}>${o}</option>`).join('')}</select></label>`;
+  const eye=f==='pw'?'<button type="button" class="ib" data-act="mshow">👁️</button>':'';
+  return `<label>${l}<span class="inp"><input name="${k}" type="${f==='pw'?'password':'text'}" value="${esc(val)}" autocomplete="off">${eye}</span></label>`;
+}
+function openModal(id){
+  const t=TABS[S.tab], row=id?S.vault[S.tab].find(x=>x.id===id)||{}:{};
+  S.editing=id||null;
+  const d=document.createElement('div'); d.className='modal'; d.id='modal';
+  d.innerHTML=`<form id="mform" class="panel"><h3>${id?'تعديل صف':'إضافة صف جديد'} — ${t.n}</h3>
+    ${t.c.map(c=>fld(c,row[c[0]])).join('')}
+    <div class="row end"><button type="button" data-act="mcancel">إلغاء</button><button class="btn-primary">حفظ</button></div></form>`;
+  document.body.append(d);
+}
+function closeModal(){ $('#modal')?.remove(); S.editing=null; }
+async function saveRow(){
+  const t=TABS[S.tab], fd=new FormData($('#mform')), row={};
+  t.c.forEach(([k])=>row[k]=fd.get(k)||'');
+  if(!row[t.c[0][0]].trim()) return toast('الحقل الأول مطلوب');
+  const list=S.vault[S.tab];
+  if(S.editing){ const i=list.findIndex(x=>x.id===S.editing); list[i]={...row,id:S.editing}; }
+  else list.push({...row,id:uid()});
+  await persist(); closeModal(); render(); toast('تم الحفظ');
+}
+function toast(m){
+  document.querySelector('.toast')?.remove();
+  const t=document.createElement('div'); t.className='toast'; t.textContent=m;
+  document.body.append(t); setTimeout(()=>t.remove(),2600);
+}
+function applyTheme(){ document.documentElement.classList.toggle('dark',localStorage.getItem('hafiza_theme')==='dark'); }
+
+// ---------- Google Drive ----------
+function gToken(){
+  const id=localStorage.getItem('hafiza_gid');
+  if(!id) return Promise.reject('أدخل Google Client ID في الإعدادات أولاً');
+  if(!window.google?.accounts?.oauth2) return Promise.reject('تعذر تحميل مكتبة Google. افتح التطبيق من موقع أو خادم محلي، وتأكد من الاتصال بالإنترنت');
+  return new Promise((res,rej)=>{
+    const c=google.accounts.oauth2.initTokenClient({
+      client_id:id,
+      scope:'https://www.googleapis.com/auth/drive.appdata',
+      callback:r=>r.access_token?res(r.access_token):rej(r.error||'فشل تسجيل الدخول إلى Google')
+    });
+    c.requestAccessToken();
+  });
+}
+async function driveFileId(H){
+  const r=await fetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${encodeURIComponent(`name='${FILE}'`)}&fields=files(id)`,{headers:H}).then(r=>r.json());
+  return r.files?.[0]?.id||'';
+}
+async function driveBackup(){
+  const H={Authorization:'Bearer '+await gToken()};
+  const id=await driveFileId(H);
+  const form=new FormData();
+  form.append('metadata',new Blob([JSON.stringify(id?{name:FILE}:{name:FILE,parents:['appDataFolder']})],{type:'application/json'}));
+  form.append('file',new Blob([JSON.stringify(backupObj())],{type:'application/json'}));
+  const r=await fetch(`https://www.googleapis.com/upload/drive/v3/files${id?'/'+id:''}?uploadType=multipart`,{method:id?'PATCH':'POST',headers:H,body:form});
+  if(!r.ok) throw 'فشل الرفع إلى Drive ('+r.status+')';
+  localStorage.setItem('hafiza_last',new Date().toISOString());
+  S.autoOk=true; toast('تم النسخ الاحتياطي ✓'); if(S.view==='settings') render();
+}
+async function driveRestore(){
+  const H={Authorization:'Bearer '+await gToken()};
+  const id=await driveFileId(H);
+  if(!id) throw 'لا توجد نسخة احتياطية على Drive';
+  const data=await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`,{headers:H}).then(r=>r.json());
+  applyBackup(data);
+}
+function applyBackup(d){
+  if(!d?.account?.d) throw 'ملف النسخة غير صالح';
+  localStorage.setItem('hafiza_account',JSON.stringify(d.account));
+  logoutLocal(); toast('تمت الاستعادة. سجّل الدخول بكلمة المرور');
+}
+function exportLocal(){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(backupObj(),null,2)],{type:'application/json'}));
+  a.download=FILE; a.click();
+}
+// Scheduled backup: runs while the app is open, once permission was granted in this session
+setInterval(()=>{
+  const f=localStorage.getItem('hafiza_sched');
+  if(!GAP[f]||!S.key||!S.autoOk) return;
+  if(Date.now()-new Date(localStorage.getItem('hafiza_last')||0)>=GAP[f]) driveBackup().catch(()=>{});
+},60000);
+
+// ---------- Events ----------
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act]'); if(!b) return;
+  const a=b.dataset.act, id=b.dataset.id;
+  try{
+    switch(a){
+      case 'tab': S.tab=b.dataset.v; S.q=''; S.view='vault'; return render();
+      case 'add': return openModal();
+      case 'edit': return openModal(id);
+      case 'del':
+        if(!confirm('حذف هذا الصف نهائياً؟ لا يمكن التراجع.')) return;
+        S.vault[S.tab]=S.vault[S.tab].filter(x=>x.id!==id);
+        await persist(); return renderContent();
+      case 'show':{ const k=id+b.dataset.k; S.shown.has(k)?S.shown.delete(k):S.shown.add(k); return renderContent(); }
+      case 'copy': return navigator.clipboard.writeText(b.dataset.v).then(()=>toast('تم النسخ'),()=>toast('تعذر النسخ'));
+      case 'mshow':{ const i=b.parentElement.querySelector('input'); i.type=i.type==='password'?'text':'password'; return; }
+      case 'mcancel': return closeModal();
+      case 'settings': S.view='settings'; return render();
+      case 'vault': S.view='vault'; return render();
+      case 'theme': localStorage.setItem('hafiza_theme',document.documentElement.classList.contains('dark')?'light':'dark'); return applyTheme();
+      case 'logout': return logoutLocal();
+      case 'backup': return await driveBackup();
+      case 'restore':
+        if(!confirm('سيتم استبدال البيانات المحلية بنسخة Drive. متابعة؟')) return;
+        return await driveRestore();
+      case 'export': return exportLocal();
+      case 'importBtn': return $('#imp').click();
+    }
+  }catch(err){ toast(typeof err==='string'?err:(err.message||'حدث خطأ')); }
+});
+document.addEventListener('input',e=>{ if(e.target.id==='q'){ S.q=e.target.value; renderContent(); } });
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='auth') submitAuth();
+  if(e.target.id==='mform') saveRow();
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='gid'){ localStorage.setItem('hafiza_gid',t.value.trim()); toast('تم حفظ Client ID'); }
+  if(t.id==='sch'){ localStorage.setItem('hafiza_sched',t.value); toast('تم حفظ الجدولة'); }
+  if(t.id==='imp'&&t.files[0]){
+    t.files[0].text().then(x=>{ try{ applyBackup(JSON.parse(x)); }catch(err){ toast(typeof err==='string'?err:'ملف غير صالح'); } });
+  }
+});
+
+// ---------- Boot ----------
+(async()=>{
+  applyTheme();
+  const rec=getAcc(), ses=JSON.parse(localStorage.getItem('hafiza_session')||'null');
+  if(rec&&ses){
+    try{
+      const raw=unb64(ses.k), key=await aesKey(raw);
+      S.vault=await decrypt(key,rec.d); S.key=key; S.raw=raw;
+    }catch{ localStorage.removeItem('hafiza_session'); }
+  }
+  render();
+})();
+</script>
+</body>
+</html>
